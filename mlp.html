@@ -53,6 +53,7 @@
     </div>
   </div>
 
+  <script src="progress.js"></script>
   <script>
     const NAMES = [
       'Fernhill Dance Grant', 'Copper Lane Audition Call', 'Silverbay Residency',
@@ -72,8 +73,21 @@
     let timeLeft = 0;
     let timer = null;
     let untimed = false;
+    let chips = [];        // text of the opportunities already placed on the page
 
     function $(id) { return document.getElementById(id); }
+
+    // Progress is remembered for this tab, so leaving and coming back resumes the round.
+    function saveGame() {
+      Progress.save({ screen: 'game', queue, remaining, chips, total, placed, strikes, timeLeft, untimed });
+    }
+
+    function addChip(text) {
+      const chip = document.createElement('div');
+      chip.className = 'bin-chip correct';
+      chip.textContent = text;
+      $('page-list').appendChild(chip);
+    }
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -147,6 +161,7 @@
         setTimeout(() => el.classList.remove('wrong'), 450);
         updateHud();
         if (strikes >= MAX_STRIKES) endRound(false);
+        else saveGame();
         return;
       }
 
@@ -155,23 +170,26 @@
       el.remove();
       placed++;
 
-      const chip = document.createElement('div');
-      chip.className = 'bin-chip correct';
-      chip.textContent = card.expired
+      const text = card.expired
         ? `${card.label}. Closed ${card.daysAgo} day${card.daysAgo === 1 ? '' : 's'} ago. No longer accepting applications.`
         : `${card.label}. ${card.sub}.`;
-      $('page-list').appendChild(chip);
+      chips.push(text);
+      addChip(text);
 
       updateHud();
       if (placed >= total) endRound(true);
+      else saveGame();
     }
 
     function endRound(finished) {
       clearInterval(timer);
-      $('result-title').textContent = finished ? 'Page updated' : 'Round over';
-      $('final-score').textContent = finished
+      const title = finished ? 'Page updated' : 'Round over';
+      const finalText = finished
         ? `All ${total} in the right order with ${strikes} strike${strikes === 1 ? '' : 's'}.`
         : `${placed} of ${total} placed. ${strikes >= MAX_STRIKES ? 'Out of strikes.' : 'Time ran out.'}`;
+      $('result-title').textContent = title;
+      $('final-score').textContent = finalText;
+      Progress.save({ screen: 'results', title, finalText });
       showScreen('results');
     }
 
@@ -179,6 +197,7 @@
       timeLeft--;
       updateHud();
       if (timeLeft <= 0) endRound(false);
+      else saveGame();
     }
 
     function startRound() {
@@ -189,14 +208,44 @@
       untimed = $('timer-off').checked;
       timeLeft = ROUND_SECONDS;
 
+      chips = [];
       $('page-list').innerHTML = '';
       renderPool();
       updateHud();
 
       clearInterval(timer);
       if (!untimed) timer = setInterval(tick, 1000);
+      saveGame();
       showScreen('game');
     }
+
+    // Pick up where you left off if you come back to this room
+    (function restore() {
+      const saved = Progress.load();
+      if (!saved || !saved.screen) return;
+      if (saved.screen === 'results' && saved.finalText) {
+        $('result-title').textContent = saved.title || 'Round over';
+        $('final-score').textContent = saved.finalText;
+        showScreen('results');
+      } else if (saved.screen === 'game' && Array.isArray(saved.remaining)) {
+        queue = saved.queue;
+        remaining = saved.remaining;
+        chips = saved.chips || [];
+        total = saved.total;
+        placed = saved.placed;
+        strikes = saved.strikes;
+        timeLeft = saved.timeLeft;
+        untimed = !!saved.untimed;
+        $('timer-off').checked = untimed;
+        $('page-list').innerHTML = '';
+        chips.forEach(addChip);
+        renderPool();
+        updateHud();
+        clearInterval(timer);
+        if (!untimed) timer = setInterval(tick, 1000);
+        showScreen('game');
+      }
+    })();
   </script>
 
 </body>

@@ -23,6 +23,17 @@ function initSortGame(cfg) {
   let timerInterval = null;
   let untimed = false;
   let best = 0;
+  let chips = [];   // cards already placed: { bin, text, ok }
+
+  // Progress is remembered for this tab, so leaving and coming back resumes the round.
+  const remember = typeof Progress !== 'undefined' ? Progress : null;
+  function saveState(screen, extra) {
+    if (!remember) return;
+    remember.save(Object.assign({ screen, best }, extra || {}));
+  }
+  function saveGame() {
+    saveState('game', { cards, chips, total, placedCount, correctCount, timeLeft, untimed });
+  }
 
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
@@ -107,6 +118,14 @@ function initSortGame(cfg) {
     });
   }
 
+  function addChip(c) {
+    const bin = document.querySelector(`.bin[data-category="${c.bin}"]`);
+    const chip = document.createElement('div');
+    chip.className = 'bin-chip ' + (c.ok ? 'correct' : 'incorrect');
+    chip.textContent = c.text;
+    bin.appendChild(chip);
+  }
+
   function placeCard(id, binId) {
     const idx = cards.findIndex(c => c.id === id);
     if (idx === -1) return;
@@ -118,11 +137,13 @@ function initSortGame(cfg) {
     if (isCorrect) correctCount++;
     placedCount++;
 
-    const bin = document.querySelector(`.bin[data-category="${binId}"]`);
-    const chip = document.createElement('div');
-    chip.className = 'bin-chip ' + (isCorrect ? 'correct' : 'incorrect');
-    chip.textContent = isCorrect ? card.label : `${card.label} (belongs in ${binLabel[card.answer]})`;
-    bin.appendChild(chip);
+    const placed = {
+      bin: binId,
+      text: isCorrect ? card.label : `${card.label} (belongs in ${binLabel[card.answer]})`,
+      ok: isCorrect
+    };
+    chips.push(placed);
+    addChip(placed);
 
     const cardEl = document.querySelector(`.event-card[data-id="${id}"]`);
     if (cardEl) cardEl.remove();
@@ -131,16 +152,19 @@ function initSortGame(cfg) {
     updateHud();
 
     if (placedCount >= total) endRound();
+    else saveGame();
   }
 
   function endRound() {
     clearInterval(timerInterval);
     best = Math.max(best, correctCount);
     const left = total - placedCount;
-    $('final-score').textContent =
+    const finalText =
       `${correctCount} / ${total} correct` +
       (left > 0 ? `, ${left} left on the floor when time ran out` : '') +
       `. Best this visit: ${best}.`;
+    $('final-score').textContent = finalText;
+    saveState('results', { finalText });
     showScreen('results');
   }
 
@@ -148,6 +172,7 @@ function initSortGame(cfg) {
     timeLeft--;
     updateHud();
     if (timeLeft <= 0) endRound();
+    else saveGame();
   }
 
   window.startRound = function startRound() {
@@ -156,6 +181,7 @@ function initSortGame(cfg) {
     placedCount = 0;
     correctCount = 0;
     selectedId = null;
+    chips = [];
     const off = $('timer-off');
     untimed = !!(off && off.checked);
     timeLeft = cfg.seconds;
@@ -166,8 +192,37 @@ function initSortGame(cfg) {
 
     clearInterval(timerInterval);
     if (!untimed) timerInterval = setInterval(tick, 1000);
+    saveGame();
     showScreen('game');
   };
+
+  // Pick up where you left off if you come back to this room
+  (function restore() {
+    const saved = remember && remember.load();
+    if (!saved || !saved.screen) return;
+    best = saved.best || 0;
+    if (saved.screen === 'results' && saved.finalText) {
+      $('final-score').textContent = saved.finalText;
+      showScreen('results');
+    } else if (saved.screen === 'game' && Array.isArray(saved.cards)) {
+      cards = saved.cards;
+      chips = saved.chips || [];
+      total = saved.total;
+      placedCount = saved.placedCount;
+      correctCount = saved.correctCount;
+      timeLeft = saved.timeLeft;
+      untimed = !!saved.untimed;
+      const off = $('timer-off');
+      if (off) off.checked = untimed;
+      buildBins();
+      chips.forEach(addChip);
+      renderPool();
+      updateHud();
+      clearInterval(timerInterval);
+      if (!untimed) timerInterval = setInterval(tick, 1000);
+      showScreen('game');
+    }
+  })();
 }
 
 // Shared helpers for building random rounds

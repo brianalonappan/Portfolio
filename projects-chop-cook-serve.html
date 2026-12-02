@@ -58,10 +58,12 @@
     </div>
   </div>
 
+  <script src="progress.js"></script>
   <script>
     function showScreen(id) {
       document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
       document.getElementById(id).classList.remove('hidden');
+      Progress.save({ screen: id });
     }
 
     function resetAndShow(id) {
@@ -85,6 +87,12 @@
 
       hint.style.display = 'block';
     }
+
+    // Coming back from another room puts you on the screen you left.
+    (function () {
+      const saved = Progress.load();
+      if (saved && saved.screen && document.getElementById(saved.screen)) showScreen(saved.screen);
+    })();
   </script>
 
 </body>

@@ -8,21 +8,25 @@
 //            decor: 'pond' | 'stage' | 'tower' | 'arcade' | 'stack' },  // all optional
 //   seed:  number,                                                     // optional, scenery layout
 //   paths: 'grid' | 'spokes',                                          // optional, default by room count
-//   npc:   { lines: ['...'], look: { ...BRI_LOOK overrides }, off: true }  // optional
+//   greeting: { lines: ['...'] },                                     // speech bubble shown when you arrive
+//   look:  { ...BRIANA_LOOK overrides }                                 // optional
 // });
 
 // ---------------------------------------------------------------------------
-// Bri, the running character. Change the colors here and every page updates.
-// hairStyle: 'long' | 'bun' | 'ponytail' | 'short'
+// Briana, the character you walk around the island. Change the colors and
+// hair here and every page updates.
+// hairStyle: 'wavy' | 'long' | 'bun' | 'ponytail' | 'short'
+// hairLength (wavy only): 2 = chin, 3 = shoulder, 5 = mid-back
 // ---------------------------------------------------------------------------
-const BRI_LOOK = {
-  skin: 0xe6b08a,
-  hair: 0x3a2318,
-  hairStyle: 'long',
+const BRIANA_LOOK = {
+  skin: 0xb87a50,        // tan / deep
+  hair: 0x2a1810,        // very dark brown
+  hairStyle: 'wavy',
+  hairLength: 4,
   top: 0xff6b8a,
   bottom: 0x3d5a99,
   shoes: 0xffffff,
-  accent: 0xffd23f       // hair bow / scrunchie
+  accent: 0xffd23f       // hair bow
 };
 
 function init3DWorld(cfg) {
@@ -68,6 +72,10 @@ function init3DWorld(cfg) {
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 80;
   scene.add(sun);
+  // Soft fill from the camera side so walls, trunks and the character are not muddy
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  fill.position.set(-6, 8, 22);
+  scene.add(fill);
 
   function mat(color) {
     return new THREE.MeshLambertMaterial({ color });
@@ -155,8 +163,7 @@ function init3DWorld(cfg) {
   // Rooms: colored pads with a sloped skirt and a lighter cap. The skirt is a
   // ramp the ball rides up, so it never looks like it is floating onto the pad.
   const ROOM_HEIGHT = 1.2;
-  const PLAYER_RADIUS = 0.6;
-  const GROUND_Y = PLAYER_RADIUS;
+  const GROUND_Y = 0;
   const CAP_HEIGHT = 0.18;
   const RAMP = 2.0;
 
@@ -193,7 +200,7 @@ function init3DWorld(cfg) {
       const hh = (ROOM_HEIGHT - CAP_HEIGHT) * t + CAP_HEIGHT * edge;
       if (hh > h) {
         h = hh;
-        lift = 0.07 * Math.min(1, hh / 0.2) * (1 - edge);
+        lift = 0;
       }
     });
     return h + lift;
@@ -297,43 +304,14 @@ function init3DWorld(cfg) {
     sparkles.push(s);
   }
 
-  // Player: a striped ball so you can see it roll
-  function makeBallTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 128;
-    const g = c.getContext('2d');
-    const bands = ['#ff6b8a', '#ffd23f', '#22b8a9', '#8b6cff'];
-    const w = c.width / 8;
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = bands[i % bands.length];
-      g.fillRect(i * w, 0, w, c.height);
-    }
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    for (let i = 0; i < 8; i++) {
-      g.beginPath();
-      g.arc(i * w + w / 2, c.height / 2, 9, 0, Math.PI * 2);
-      g.fill();
-    }
-    return new THREE.CanvasTexture(c);
-  }
-
-  const player = new THREE.Mesh(
-    new THREE.SphereGeometry(PLAYER_RADIUS, 32, 32),
-    new THREE.MeshLambertMaterial({ map: makeBallTexture() })
-  );
-  player.position.set(0, GROUND_Y, 0);
-  player.castShadow = true;
-  scene.add(player);
-
   // -------------------------------------------------------------------------
-  // Bri: a character that runs around the island and chats when you get close
+  // The player: Briana, a character that walks and runs around the island
   // -------------------------------------------------------------------------
-  const npcCfg = cfg.npc || {};
-  const LOOK = Object.assign({}, BRI_LOOK, npcCfg.look || {});
-  const NPC_LINES = npcCfg.lines || [
+  const LOOK = Object.assign({}, BRIANA_LOOK, cfg.look || {});
+  const GREET_LINES = (cfg.greeting && cfg.greeting.lines) || [
     "Hi! I'm Briana. Welcome to my portfolio.",
     'Every room is a short story or game from something I have worked on.',
-    'Click anywhere to roll there, or press Enter at a room to go in.'
+    'Click anywhere to walk there, or press Enter at a room to go in.'
   ];
 
   function box(w, h, d, color) {
@@ -342,7 +320,7 @@ function init3DWorld(cfg) {
     return m;
   }
 
-  function makeBri() {
+  function makeCharacter() {
     const g = new THREE.Group();
     const parts = {};
 
@@ -353,18 +331,17 @@ function init3DWorld(cfg) {
       m.position.y = -length / 2;
       m.castShadow = true;
       pivot.add(m);
-      return { pivot, mesh: m };
+      return pivot;
     }
 
     // legs and shoes
-    ['L', 'R'].forEach((side, i) => {
-      const x = i === 0 ? -0.14 : 0.14;
+    [-0.14, 0.14].forEach((x, i) => {
       const leg = limb(0.11, 0.72, LOOK.bottom, 0.78, x);
       const shoe = box(0.22, 0.12, 0.34, LOOK.shoes);
       shoe.position.set(0, -0.74, 0.05);
-      leg.pivot.add(shoe);
-      g.add(leg.pivot);
-      parts['leg' + side] = leg.pivot;
+      leg.add(shoe);
+      g.add(leg);
+      parts[i === 0 ? 'legL' : 'legR'] = leg;
     });
 
     // torso
@@ -374,60 +351,87 @@ function init3DWorld(cfg) {
     g.add(torso);
     parts.torso = torso;
 
-    // arms (sleeve + skin)
-    ['L', 'R'].forEach((side, i) => {
-      const x = i === 0 ? -0.37 : 0.37;
+    // arms: sleeve plus skin
+    [-0.37, 0.37].forEach((x, i) => {
       const arm = limb(0.07, 0.6, LOOK.skin, 1.42, x);
       const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.09, 0.22, 10), mat(LOOK.top));
       sleeve.position.y = -0.11;
-      arm.pivot.add(sleeve);
-      g.add(arm.pivot);
-      parts['arm' + side] = arm.pivot;
+      arm.add(sleeve);
+      g.add(arm);
+      parts[i === 0 ? 'armL' : 'armR'] = arm;
     });
 
-    // head, face and hair
+    // head and face
     const head = new THREE.Group();
     head.position.y = 1.78;
     const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 16), mat(LOOK.skin));
     skull.castShadow = true;
     head.add(skull);
     [-0.1, 0.1].forEach(ex => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0x2b1b14 }));
-      eye.position.set(ex, 0.03, 0.27);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshBasicMaterial({ color: 0x1d120d }));
+      eye.position.set(ex, 0.04, 0.27);
       head.add(eye);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff9db3, transparent: true, opacity: 0.55 }));
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: 0xe0707a, transparent: true, opacity: 0.45 }));
       cheek.position.set(ex * 1.7, -0.06, 0.24);
       cheek.scale.z = 0.4;
       head.add(cheek);
     });
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: 0x8a3b3b }));
-    smile.position.set(0, -0.08, 0.285);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), mat(LOOK.skin));
+    nose.position.set(0, -0.03, 0.295);
+    head.add(nose);
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: 0x6e2d2d }));
+    smile.position.set(0, -0.1, 0.275);
     smile.rotation.z = Math.PI;
     head.add(smile);
 
+    // hair
     const hairMat = mat(LOOK.hair);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.33, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
     cap.rotation.x = -0.35;
     cap.position.set(0, 0.04, -0.02);
     cap.castShadow = true;
     head.add(cap);
-    if (LOOK.hairStyle === 'long') {
+
+    function hairBlob(r, x, y, z, sx, sy, sz) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), hairMat);
+      m.position.set(x, y, z);
+      m.scale.set(sx, sy, sz);
+      m.castShadow = true;
+      head.add(m);
+      return m;
+    }
+
+    if (LOOK.hairStyle === 'wavy') {
+      // Wavy hair: a wide curtain of overlapping blobs. Each level has a left,
+      // a right and a middle blob at different heights, so the edge looks wavy
+      // instead of like one straight braid.
+      const len = LOOK.hairLength || 4;
+      for (let i = 0; i < len; i++) {
+        const z = -0.16 - i * 0.06;
+        const r = 0.17 - i * 0.008;
+        hairBlob(r, -0.13, -0.04 - i * 0.2, z, 1.15, 1.25, 1.0);
+        hairBlob(r, 0.13, -0.15 - i * 0.2, z, 1.15, 1.25, 1.0);
+        hairBlob(r * 1.05, 0, -0.1 - i * 0.2, z - 0.02, 1.3, 1.1, 1.0);
+      }
+      // locks that frame the face, with a little wave
+      [-1, 1].forEach(side => {
+        for (let i = 0; i < 3; i++) {
+          hairBlob(0.11, side * (0.27 + Math.sin(i * 2.2 + side) * 0.03), -0.06 - i * 0.17, -0.03 - i * 0.03, 0.85, 1.2, 0.9);
+        }
+      });
+    } else if (LOOK.hairStyle === 'long') {
       const back = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.2, 0.85, 14), hairMat);
       back.position.set(0, -0.3, -0.14);
       back.scale.z = 0.55;
       back.castShadow = true;
       head.add(back);
-      parts.hairBack = back;
     } else if (LOOK.hairStyle === 'bun') {
-      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), hairMat);
-      bun.position.set(0, 0.36, -0.1);
-      head.add(bun);
+      hairBlob(0.16, 0, 0.36, -0.1, 1, 1, 1);
     } else if (LOOK.hairStyle === 'ponytail') {
       const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.04, 0.6, 10), hairMat);
       tail.position.set(0, -0.05, -0.36);
       tail.rotation.x = -0.5;
       head.add(tail);
-      parts.hairBack = tail;
     }
     const bow = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), mat(LOOK.accent));
     bow.position.set(0.22, 0.2, -0.05);
@@ -436,148 +440,93 @@ function init3DWorld(cfg) {
     g.add(head);
     parts.head = head;
     g.userData.parts = parts;
-    scene.add(g);
+    g.scale.setScalar(1.15);
     return g;
   }
 
-  let bri = null;
-  const briState = { x: 0, z: 0, tx: 0, tz: 0, runPhase: 0, talking: false, lineIdx: 0, lineTimer: 0, speed: 0, idleWait: 0 };
-  let bubbleEl = null, tagEl = null;
+  const player = makeCharacter();
+  player.position.set(0, GROUND_Y, 0);
+  scene.add(player);
+  const playerState = { runPhase: 0, speed: 0 };
 
-  if (!npcCfg.off) {
-    bri = makeBri();
-    briState.x = 3; briState.z = 3;
-    bri.position.set(briState.x, 0, briState.z);
-
-    const wrap = document.getElementById('scene-wrap');
-    bubbleEl = document.createElement('div');
-    bubbleEl.className = 'npc-bubble';
-    wrap.appendChild(bubbleEl);
-    tagEl = document.createElement('div');
-    tagEl.className = 'npc-tag';
-    tagEl.textContent = 'Briana';
-    wrap.appendChild(tagEl);
-  }
-
-  function blockedByRoom(x, z, pad) {
-    return ROOMS.some(r => Math.max(Math.abs(x - r.x), Math.abs(z - r.z)) < r.size / 2 + RAMP + pad);
-  }
-
-  function pickBriTarget() {
-    for (let n = 0; n < 40; n++) {
-      const x = (Math.random() * 2 - 1) * 16;
-      const z = (Math.random() * 2 - 1) * 16;
-      if (blockedByRoom(x, z, 0.8) || Math.hypot(x - LX, z - LZ) < 5.5) continue;
-      // make sure the straight run does not cut through a room
-      let ok = true;
-      for (let s = 1; s <= 12; s++) {
-        const px = briState.x + (x - briState.x) * s / 12;
-        const pz = briState.z + (z - briState.z) * s / 12;
-        if (blockedByRoom(px, pz, 0.8) || Math.hypot(px - LX, pz - LZ) < 4.5) { ok = false; break; }
-      }
-      if (ok) { briState.tx = x; briState.tz = z; return; }
-    }
-    briState.tx = briState.x; briState.tz = briState.z;
-  }
-  pickBriTarget();
-
-  const BRI_SPEED = 4.2;
-
-  function updateBri(delta, elapsed) {
-    if (!bri) return;
-    const parts = bri.userData.parts;
-    const dxp = player.position.x - briState.x;
-    const dzp = player.position.z - briState.z;
-    const distToPlayer = Math.hypot(dxp, dzp);
-
-    briState.talking = distToPlayer < 3.6;
-    let moving = false;
-    let faceX = 0, faceZ = 0, hasFace = false;
-
-    if (briState.talking) {
-      faceX = dxp; faceZ = dzp; hasFace = true;
-      briState.lineTimer += delta;
-      if (briState.lineTimer > 4.5) {
-        briState.lineTimer = 0;
-        briState.lineIdx = (briState.lineIdx + 1) % NPC_LINES.length;
-      }
-    } else if (briState.idleWait > 0) {
-      briState.idleWait -= delta;
-    } else {
-      const dx = briState.tx - briState.x;
-      const dz = briState.tz - briState.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 0.4) {
-        briState.idleWait = 0.4 + Math.random() * 1.6;
-        pickBriTarget();
-      } else {
-        const step = Math.min(dist, BRI_SPEED * delta);
-        const nx = briState.x + (dx / dist) * step;
-        const nz = briState.z + (dz / dist) * step;
-        if (blockedByRoom(nx, nz, 0.5)) {
-          pickBriTarget();
-        } else {
-          briState.x = nx; briState.z = nz;
-          faceX = dx; faceZ = dz; hasFace = true;
-          moving = true;
-        }
-      }
-    }
-
-    // smooth turning
-    if (hasFace) {
-      const want = Math.atan2(faceX, faceZ);
-      let diff = want - bri.rotation.y;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      bri.rotation.y += diff * Math.min(1, 10 * delta);
-    }
-
-    // run cycle
-    briState.speed += ((moving ? 1 : 0) - briState.speed) * Math.min(1, 10 * delta);
-    briState.runPhase += delta * 11 * briState.speed;
-    const swing = Math.sin(briState.runPhase) * 0.95 * briState.speed;
+  // Run cycle: speed01 is 0 when standing and 1 at full speed
+  function animateCharacter(g, st, speed01, delta, elapsed, waving) {
+    const parts = g.userData.parts;
+    st.speed += (speed01 - st.speed) * Math.min(1, 10 * delta);
+    st.runPhase += delta * 11 * st.speed;
+    const swing = Math.sin(st.runPhase) * 0.95 * st.speed;
     parts.legL.rotation.x = swing;
     parts.legR.rotation.x = -swing;
     parts.armL.rotation.x = -swing * 0.9;
     parts.armR.rotation.x = swing * 0.9;
-    const bob = Math.abs(Math.sin(briState.runPhase)) * 0.1 * briState.speed;
-    const breathe = Math.sin(elapsed * 2) * 0.012 * (1 - briState.speed);
-    bri.position.set(briState.x, bob + breathe, briState.z);
-    parts.torso.rotation.x = 0.12 * briState.speed;
-    if (parts.hairBack) parts.hairBack.rotation.x = (parts.hairBack.rotation.x * 0.9) + (briState.speed * 0.15 * Math.sin(briState.runPhase * 0.5) * 0.1);
-
-    // wave when talking
-    if (briState.talking) {
+    parts.armR.rotation.z = 0;
+    if (waving) {
       parts.armR.rotation.x = -2.4 + Math.sin(elapsed * 9) * 0.25;
       parts.armR.rotation.z = -0.25;
-    } else {
-      parts.armR.rotation.z = 0;
     }
+    parts.torso.rotation.x = 0.12 * st.speed;
+    parts.head.rotation.z = Math.sin(st.runPhase * 0.5) * 0.04 * st.speed;
+    return Math.abs(Math.sin(st.runPhase)) * 0.1 * st.speed + Math.sin(elapsed * 2) * 0.012 * (1 - st.speed);
   }
 
-  const briHead = new THREE.Vector3();
-  function updateBriLabels() {
-    if (!bri) return;
-    briHead.set(briState.x, 2.65, briState.z).project(camera);
-    const visible = briHead.z < 1;
-    const sx = (briHead.x * 0.5 + 0.5) * window.innerWidth;
-    const sy = (-briHead.y * 0.5 + 0.5) * window.innerHeight;
-    tagEl.style.left = sx + 'px';
-    tagEl.style.top = sy + 'px';
-    tagEl.style.display = visible && !briState.talking ? 'block' : 'none';
-    bubbleEl.style.left = sx + 'px';
-    bubbleEl.style.top = (sy - 8) + 'px';
-    if (briState.talking && visible) {
-      bubbleEl.textContent = NPC_LINES[briState.lineIdx];
-      bubbleEl.style.display = 'block';
-    } else {
-      bubbleEl.style.display = 'none';
+  // Remember where you were in this world, so coming back puts you in the
+  // same place instead of the start. Lasts for this browser tab.
+  const WORLD_KEY = 'portfolio-world:' + (location.pathname.split('/').pop() || 'index.html');
+  const VISITED_KEY = 'portfolio-visited';
+  function readStore(key) {
+    try { const v = sessionStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+  }
+  function writeStore(key, value) {
+    try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked: skip */ }
+  }
+  function visitedPages() {
+    const v = readStore(VISITED_KEY);
+    return Array.isArray(v) ? v : [];
+  }
+  function fileOf(href) { return href.split('/').pop(); }
+
+  let restored = false;
+  const saved = readStore(WORLD_KEY);
+  if (saved && typeof saved.x === 'number' && typeof saved.z === 'number') {
+    player.position.x = Math.max(-18, Math.min(18, saved.x));
+    player.position.z = Math.max(-18, Math.min(18, saved.z));
+    player.position.y = surfaceHeight(player.position.x, player.position.z);
+    player.rotation.y = typeof saved.ry === 'number' ? saved.ry : 0;
+    restored = true;
+  }
+  function saveWorld() {
+    writeStore(WORLD_KEY, { x: player.position.x, z: player.position.z, ry: player.rotation.y });
+  }
+  window.addEventListener('pagehide', saveWorld);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveWorld(); });
+  setInterval(saveWorld, 1500);
+
+  // Greeting bubble above Briana when you first arrive
+  const bubbleEl = document.createElement('div');
+  bubbleEl.className = 'npc-bubble';
+  document.getElementById('scene-wrap').appendChild(bubbleEl);
+  const greet = { active: !restored, t: 0, idx: 0 };
+  const headPos = new THREE.Vector3();
+
+  function updateGreeting(delta) {
+    if (!greet.active) { bubbleEl.style.display = 'none'; return; }
+    if (playerState.speed > 0.35) { bubbleEl.style.display = 'none'; return; }
+    greet.t += delta;
+    if (greet.t > 4.5) {
+      greet.t = 0;
+      greet.idx++;
+      if (greet.idx >= GREET_LINES.length) { greet.active = false; bubbleEl.style.display = 'none'; return; }
     }
+    headPos.set(player.position.x, player.position.y + 2.7, player.position.z).project(camera);
+    if (headPos.z >= 1) { bubbleEl.style.display = 'none'; return; }
+    bubbleEl.textContent = GREET_LINES[greet.idx];
+    bubbleEl.style.left = ((headPos.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+    bubbleEl.style.top = ((-headPos.y * 0.5 + 0.5) * window.innerHeight - 6) + 'px';
+    bubbleEl.style.display = 'block';
   }
 
   // -------------------------------------------------------------------------
-  // Movement: keys, click-to-roll, and clickable room labels
+  // Movement: keys, click-to-walk, and clickable room labels
   // -------------------------------------------------------------------------
   const keys = {};
   let activeRoom = null;
@@ -585,6 +534,9 @@ function init3DWorld(cfg) {
   let travelled = 0;
 
   function enterRoom(room) {
+    saveWorld();
+    const seen = visitedPages();
+    if (seen.indexOf(fileOf(room.href)) < 0) { seen.push(fileOf(room.href)); writeStore(VISITED_KEY, seen); }
     window.location.href = room.href;
   }
 
@@ -597,7 +549,7 @@ function init3DWorld(cfg) {
   });
   window.addEventListener('keyup', e => { keys[e.key] = false; });
 
-  // Click or tap anywhere on the ground to roll there
+  // Click or tap anywhere on the ground to walk there
   const raycaster = new THREE.Raycaster();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hit = new THREE.Vector3();
@@ -634,7 +586,7 @@ function init3DWorld(cfg) {
   controlsEl.id = 'controls-card';
   controlsEl.innerHTML =
     '<strong>How to move</strong>' +
-    '<span>WASD or arrow keys, or click the ground to roll there</span>' +
+    '<span>WASD or arrow keys, or click the ground to walk there</span>' +
     '<span>Enter, or click a room name, to go inside</span>';
   wrapEl.appendChild(controlsEl);
 
@@ -674,8 +626,16 @@ function init3DWorld(cfg) {
     player.position.x = Math.max(-18, Math.min(18, player.position.x));
     player.position.z = Math.max(-18, Math.min(18, player.position.z));
 
-    player.rotation.z -= (velocity.x * delta) / PLAYER_RADIUS;
-    player.rotation.x += (velocity.y * delta) / PLAYER_RADIUS;
+    // Turn to face the way you are moving, and run faster the faster you go
+    const moveSpeed = Math.hypot(velocity.x, velocity.y);
+    if (moveSpeed > 0.4) {
+      const want = Math.atan2(velocity.x, velocity.y);
+      let diff = want - player.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.rotation.y += diff * Math.min(1, 14 * delta);
+    }
+    const bob = animateCharacter(player, playerState, Math.min(1, moveSpeed / MAX_SPEED), delta, clock.elapsedTime, false);
 
     travelled += Math.hypot(player.position.x - before.x, player.position.z - before.z);
     if (travelled > 5) controlsEl.classList.add('dim');
@@ -685,9 +645,9 @@ function init3DWorld(cfg) {
       Math.abs(player.position.z - r.z) < r.size / 2
     ) || null;
 
-    // Ride the ramp: height follows the surface under the ball
+    // Walk up the ramp: feet follow the surface under you
     const targetY = GROUND_Y + surfaceHeight(player.position.x, player.position.z);
-    player.position.y += (targetY - player.position.y) * Math.min(1, 25 * delta);
+    player.position.y += (targetY + Math.max(0, bob) - player.position.y) * Math.min(1, 25 * delta);
 
     if (activeRoom) {
       promptEl.textContent = `Press Enter or tap here to go to ${activeRoom.label}`;
@@ -699,7 +659,7 @@ function init3DWorld(cfg) {
 
   function updateCamera(delta) {
     cameraTarget.set(player.position.x, 7, player.position.z + 9);
-    lookTarget.set(player.position.x, 0.5, player.position.z);
+    lookTarget.set(player.position.x, 1.0, player.position.z);
 
     if (!cameraInitialized) {
       camera.position.copy(cameraTarget);
@@ -728,7 +688,8 @@ function init3DWorld(cfg) {
   }
 
   // Floating HTML labels projected from each room's 3D position. Clicking a
-  // label rolls the ball to that room, and clicking again goes inside.
+  // label walks you to that room, and clicking again goes inside. A check
+  // mark means you have already opened that room in this visit.
   const labelsEl = document.getElementById('labels');
   const labelEls = ROOMS.map(r => {
     const el = document.createElement('div');
@@ -745,8 +706,11 @@ function init3DWorld(cfg) {
 
   const labelPos = new THREE.Vector3();
   function updateLabels() {
+    const seen = visitedPages();
     ROOMS.forEach((r, i) => {
-      labelPos.set(r.x, 2.9, r.z);
+      const text = (seen.indexOf(fileOf(r.href)) >= 0 ? '\u2713 ' : '') + r.label;
+      if (labelEls[i].textContent !== text) labelEls[i].textContent = text;
+      labelPos.set(r.x, 4.3, r.z);
       labelPos.project(camera);
       labelEls[i].style.left = `${(labelPos.x * 0.5 + 0.5) * window.innerWidth}px`;
       labelEls[i].style.top = `${(-labelPos.y * 0.5 + 0.5) * window.innerHeight}px`;
@@ -761,12 +725,11 @@ function init3DWorld(cfg) {
     const delta = Math.min(clock.getDelta(), 0.1);
     const elapsed = clock.elapsedTime;
     updatePlayer(delta);
-    updateBri(delta, elapsed);
+    updateGreeting(delta);
     updateCamera(delta);
     updateClouds(delta);
     updateSparkles(elapsed);
     updateLabels();
-    updateBriLabels();
     renderer.render(scene, camera);
   }
 

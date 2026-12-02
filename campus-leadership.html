@@ -12,7 +12,7 @@
 <body>
 
   <a class="back-link-3d" href="index.html">&larr; Back to hub</a>
-  <div id="intro-banner">Campus Leadership. Roll onto a room and press Enter, or click a room's name. Every task and message in the games is invented.</div>
+  <div id="intro-banner">Campus Leadership. Step onto a room and press Enter, or click a room's name. Every task and message in the games is invented.</div>
 
   <div id="scene-wrap">
     <div id="labels"></div>
@@ -30,6 +30,7 @@
   </nav>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="progress.js"></script>
   <script src="world3d-engine.js"></script>
   <script>
     init3DWorld({
@@ -40,7 +41,7 @@
         { label: 'Event Week', href: 'campus-event-week.html', x: 7, z: -5, size: 4, color: 0x8b6cff, cap: 0xb7a3ff },
         { label: 'Who Needs to Know', href: 'campus-liaison.html', x: 0, z: 7, size: 4, color: 0x4d8cff, cap: 0x93b8ff }
       ],
-      npc: { lines: [
+      greeting: { lines: [
         "Hi! I'm Briana. This is my campus leadership wing.",
         "I'm the Engagement Chair for Cal Poly's Interhousing Council.",
         "Start with Midnight Bites: it's a real decision my team had to make.",

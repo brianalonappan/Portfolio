@@ -64,6 +64,7 @@
     </div>
   </div>
 
+  <script src="progress.js"></script>
   <script>
     const POOL = [
       { id: 'c1',  label: 'Autumn Leaves Dance Festival',            category: 'festivals' },
@@ -90,6 +91,20 @@
     let timeLeft = ROUND_SECONDS;
     let timerInterval = null;
     let untimed = false;
+    let chips = [];   // cards already placed: { bin, text, ok }
+
+    // Progress is remembered for this tab, so leaving and coming back resumes the round.
+    function saveGame() {
+      Progress.save({ screen: 'game', roundCards, chips, placedCount, correctCount, timeLeft, untimed });
+    }
+
+    function addChip(c) {
+      const bin = document.querySelector(`.bin[data-category="${c.bin}"]`);
+      const chip = document.createElement('div');
+      chip.className = `bin-chip ${c.ok ? 'correct' : 'incorrect'}`;
+      chip.textContent = c.text;
+      bin.appendChild(chip);
+    }
 
     function shuffle(arr) {
       const a = arr.slice();
@@ -113,6 +128,7 @@
       untimed = document.getElementById('timer-off').checked;
       timeLeft = ROUND_SECONDS;
 
+      chips = [];
       document.querySelectorAll('.bin').forEach(bin => {
         bin.querySelectorAll('.bin-chip').forEach(chip => chip.remove());
       });
@@ -123,6 +139,7 @@
       clearInterval(timerInterval);
       if (!untimed) timerInterval = setInterval(tick, 1000);
 
+      saveGame();
       showScreen('game');
     }
 
@@ -131,6 +148,8 @@
       updateHud();
       if (timeLeft <= 0) {
         endRound();
+      } else {
+        saveGame();
       }
     }
 
@@ -183,11 +202,9 @@
       if (isCorrect) correctCount++;
       placedCount++;
 
-      const bin = document.querySelector(`.bin[data-category="${binCategory}"]`);
-      const chip = document.createElement('div');
-      chip.className = `bin-chip ${isCorrect ? 'correct' : 'incorrect'}`;
-      chip.textContent = card.label;
-      bin.appendChild(chip);
+      const placed = { bin: binCategory, text: card.label, ok: isCorrect };
+      chips.push(placed);
+      addChip(placed);
 
       const cardEl = document.querySelector(`.event-card[data-id="${id}"]`);
       if (cardEl) cardEl.remove();
@@ -197,13 +214,17 @@
 
       if (placedCount >= ROUND_SIZE) {
         endRound();
+      } else {
+        saveGame();
       }
     }
 
     function endRound() {
       clearInterval(timerInterval);
-      document.getElementById('final-score').textContent =
+      const finalText =
         `${correctCount} / ${placedCount} sorted correctly` + (placedCount < ROUND_SIZE ? ` — ${ROUND_SIZE - placedCount} left on the floor when time ran out` : '');
+      document.getElementById('final-score').textContent = finalText;
+      Progress.save({ screen: 'results', finalText });
       showScreen('results');
     }
 
@@ -225,6 +246,30 @@
         }
       });
     });
+
+    // Pick up where you left off if you come back to this room
+    (function restore() {
+      const saved = Progress.load();
+      if (!saved || !saved.screen) return;
+      if (saved.screen === 'results' && saved.finalText) {
+        document.getElementById('final-score').textContent = saved.finalText;
+        showScreen('results');
+      } else if (saved.screen === 'game' && Array.isArray(saved.roundCards)) {
+        roundCards = saved.roundCards;
+        chips = saved.chips || [];
+        placedCount = saved.placedCount;
+        correctCount = saved.correctCount;
+        timeLeft = saved.timeLeft;
+        untimed = !!saved.untimed;
+        document.getElementById('timer-off').checked = untimed;
+        chips.forEach(addChip);
+        renderPool();
+        updateHud();
+        clearInterval(timerInterval);
+        if (!untimed) timerInterval = setInterval(tick, 1000);
+        showScreen('game');
+      }
+    })();
   </script>
 
 </body>

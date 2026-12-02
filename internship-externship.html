@@ -12,7 +12,7 @@
 <body>
 
   <a class="back-link-3d" href="index.html">&larr; Back to hub</a>
-  <div id="intro-banner">Dance Resource Center wing. Each room is a small game based on a workflow I run as an intern (all scenarios are invented). Click a room's name to roll there.</div>
+  <div id="intro-banner">Dance Resource Center wing. Each room is a small game based on a workflow I run as an intern (all scenarios are invented). Click a room's name to walk there.</div>
 
   <div id="scene-wrap">
     <div id="labels"></div>
@@ -31,6 +31,7 @@
   </nav>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="progress.js"></script>
   <script src="world3d-engine.js"></script>
   <script>
     init3DWorld({
@@ -42,7 +43,7 @@
         { label: 'Community Calendar',    href: 'community-calendar.html', x: -6, z:  6, size: 4, color: 0xe84fa8, cap: 0xf59ad0 },
         { label: 'Social Media Calendar', href: 'social-calendar.html',    x:  6, z:  6, size: 4, color: 0x4d8cff, cap: 0x93b8ff }
       ],
-      npc: { lines: [
+      greeting: { lines: [
         "Hi! I'm Briana. This is the Dance Resource Center wing.",
         "I'm an intern here, and each room is a workflow I run.",
         "Every scenario in these games is invented.",
