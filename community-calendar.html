@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Community Calendar — Briana Lonappan</title>
+  <title>Community Calendar | Briana Lonappan</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%23ff6b8a'/%3E%3Ctext x='32' y='45' font-size='38' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3EB%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <a class="back-link" href="internship-externship.html">&larr; Back to DRC</a>
+  <div class="back-link"><a href="internship-externship.html">&larr; Back to DRC</a><span aria-hidden="true"> &middot; </span><a href="index.html">Home</a></div>
 
   <!-- SCREEN 1: Entry/Intro -->
   <div class="screen" id="entry" style="max-width: 640px;">
     <h1>Community Calendar</h1>
     <p>I manage a public community calendar that lists dance events from across the city, sorted into four categories: Festivals, Performances, Intensives &amp; Workshops, and Convenings.</p>
-    <p>Getting an event into the right category is what makes the calendar actually useful, if everything gets dumped into one bucket, nobody can find what they're looking for. (The organizations and events below are invented for this demo, not real submissions.)</p>
+    <p>Getting an event into the right category is what makes the calendar actually useful. If everything gets dumped into one bucket, nobody can find what they're looking for. (The organizations and events below are invented for this demo, not real submissions.)</p>
     <p>You've got 90 seconds to sort a batch of incoming submissions, or you can turn the timer off. Ready?</p>
     <label class="timer-opt"><input type="checkbox" id="timer-off"> Play without a timer</label>
     <button onclick="startRound()">Start</button>
@@ -55,8 +56,8 @@
     <h1>Round over</h1>
     <p id="final-score" style="text-align: center; font-size: 1.2rem; color: #1f2a44;"></p>
     <div class="results-panel">
-      <p>Real submissions aren't nearly this clean, plenty of events could plausibly fit two categories, and the deadline pressure is real every single week.</p>
-      <p class="why">Consistent categorization is what lets a member actually find what they're looking for. Someone scanning for a weekend workshop shouldn't have to wade through every festival and performance in the city to find it, the category someone chooses determines whether their event gets seen at all.</p>
+      <p>Real submissions aren't nearly this clean. Plenty of events could plausibly fit two categories, and the deadline pressure is real every single week.</p>
+      <p class="why">Consistent categorization is what lets a member actually find what they're looking for. Someone scanning for a weekend workshop shouldn't have to wade through every festival and performance in the city to find it. The category someone chooses determines whether their event gets seen at all.</p>
     </div>
     <div style="margin-top: 16px;">
       <button onclick="startRound()">Play Again</button>
@@ -222,7 +223,7 @@
     function endRound() {
       clearInterval(timerInterval);
       const finalText =
-        `${correctCount} / ${placedCount} sorted correctly` + (placedCount < ROUND_SIZE ? ` — ${ROUND_SIZE - placedCount} left on the floor when time ran out` : '');
+        `${correctCount} / ${placedCount} sorted correctly` + (placedCount < ROUND_SIZE ? ` (${ROUND_SIZE - placedCount} left on the floor when time ran out)` : '');
       document.getElementById('final-score').textContent = finalText;
       Progress.save({ screen: 'results', finalText });
       showScreen('results');
@@ -272,5 +273,6 @@
     })();
   </script>
 
+<script src="music.js"></script>
 </body>
 </html>

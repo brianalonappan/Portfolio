@@ -94,6 +94,9 @@ main {
   color: #1f2a44;
 }
 
+.back-link a { color: inherit; }
+.back-link a:hover { color: #1f2a44; text-decoration: underline; }
+
 .screen {
   background-color: #fffdf9;
   max-width: 540px;
